@@ -4,7 +4,8 @@
 
 It opens on a guided demo with one-click samples. These replay saved runs:
 no sign-in, no API key, no cost, so the link is safe to share.
-Live mode (your own text) is tucked away below the samples. It needs an API
+Live mode is hard-disabled (LIVE_ENABLED = False) so no hosted copy can spend
+API credits. When enabled for a local run, live mode needs an API
 key, and when DEMO_PASSWORD is set it also needs that password. A daily
 spend cap (DEMO_DAILY_USD, default $1) applies to everyone.
 """
@@ -22,9 +23,14 @@ import streamlit as st
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+# Live mode is hard-disabled: the hosted demo must never spend API credits, even if
+# a key is later added to the app's secrets. Flip this only for a local run.
+LIVE_ENABLED = False
+
 # Streamlit Community Cloud keeps keys in "secrets": copy them into the environment.
+# The API key is deliberately not copied while live mode is disabled.
 try:
-    for k in ("HOTEL_AGENT_API_KEY", "DEMO_PASSWORD", "DEMO_DAILY_USD"):
+    for k in (("HOTEL_AGENT_API_KEY",) if LIVE_ENABLED else ()) + ("DEMO_PASSWORD", "DEMO_DAILY_USD"):
         if k in st.secrets:
             os.environ.setdefault(k, str(st.secrets[k]))
 except Exception:  # noqa: BLE001 - no secrets file locally is fine
@@ -98,8 +104,7 @@ def load_sample(name: str) -> None:
 
 
 def live_panel() -> None:
-    has_key = bool(resolve_api_key())
-    if not has_key:
+    if not LIVE_ENABLED or not resolve_api_key():
         st.caption("Live mode is switched off on this copy of the demo. The samples above show real saved runs.")
         return
     need_pw = bool(os.getenv("DEMO_PASSWORD"))
